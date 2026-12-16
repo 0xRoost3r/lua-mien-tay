@@ -408,6 +408,7 @@ function handleAction(name) {
 
 function bindUI() {
   bindModalEvents();
+  if (typeof initGhStarUI === 'function') initGhStarUI();
   dom.startBtn.addEventListener('click', () => { sound.playClick(); startGame(); });
   for (const b of dom.speedBtns) {
     b.addEventListener('click', () => { setSpeed(+b.dataset.speed); b.blur(); });
@@ -620,6 +621,7 @@ function initGame() {
       startRest, endRest, updateRest, REST, FLOOD, startFlood, endFlood, updateFlood, floodCanStart,
       startAbnormalWeather: _startAbnormalWeather, endAbnormalWeather: _endAbnormalWeather, isAbnormalWeather, ABNORMAL_WEATHER, WEATHER_META,
       DISASTER, rollYearHazard, updateDisaster, strikeDisaster: _strikeDisaster, canBuyOnCredit, showDisasterSummary,
+      updateGhRibbon, initGhStarUI, _dismissGhStar, GH_STAR_KEY,
       updateHarvestCart, HARVEST_CART,
       SPROUT_DAYS, SPROUT_TIME, GRASS_DAYS, GRASS_TIME, TILL_MIN_WATER, TILL_SOAK_MIN, TILL_SOAK_STOP, SALE_PORTERS,
       /* save / load / autosave */
@@ -729,6 +731,7 @@ function loop(now) {
 
   updateHUD(dtReal, false);
   updateLabels(dtReal);
+  updateGhRibbon(dtReal);
   renderer.render(scene, camera);
 }
 

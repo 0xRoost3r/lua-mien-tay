@@ -420,6 +420,34 @@ function setPlotCamMenu(open) {
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
+/* ---------------- GitHub star call-to-action (in-game ribbon + dismissal memory) ---------------- */
+const GH_STAR_KEY = 'lua-mien-tay-gh-star-dismissed';
+function _ghStarDismissed() {
+  try { return localStorage.getItem(GH_STAR_KEY) === '1'; } catch (e) { return false; }
+}
+function _dismissGhStar() {
+  try { localStorage.setItem(GH_STAR_KEY, '1'); } catch (e) { /* localStorage blocked: dismiss for this session only */ }
+  const el = document.getElementById('gh-ribbon');
+  if (el) el.classList.add('hidden');
+}
+function initGhStarUI() {
+  const closeBtn = document.getElementById('gh-ribbon-close');
+  if (closeBtn) closeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sound.playClick(); _dismissGhStar(); });
+  const link = document.getElementById('gh-ribbon-link');
+  if (link) link.addEventListener('click', () => { _dismissGhStar(); });
+}
+/* Show the star ribbon once per browser/session after ~7 s of actual gameplay (never blocks or pauses the game) */
+function updateGhRibbon(realDt) {
+  const el = document.getElementById('gh-ribbon');
+  if (!el || el.dataset.done === '1') return;
+  if (!state.started || state.modalOpen) return;
+  ui.ghT = (ui.ghT || 0) + realDt;
+  if (ui.ghT < 7) return;
+  el.dataset.done = '1';
+  if (_ghStarDismissed()) return;
+  el.classList.remove('hidden');
+}
+
 /* ---------------- Abnormal-disaster summary board (non-blocking, auto-hides) ---------------- */
 let _disasterSummaryTimer = null;
 function showDisasterSummary(info, newYear) {

@@ -2,6 +2,9 @@
 
 A complete, single-page **3D isometric farming simulation** built with vanilla HTML/CSS/ES6+ and **Three.js** (vendored locally — no CDN, no external images, no audio files, no build step).
 
+⭐ **GitHub:** https://github.com/0xRoost3r/lua-mien-tay — nếu thấy game vui, hãy thả **star** ủng hộ tác giả nhé! (Trong game có nút GitHub + lời nhắc thả sao ở màn hình đầu và góc dưới-trái.)
+🎮 **Chơi online:** https://lua-mien-tay.pages.dev/ (Cloudflare Pages)
+
 > From a dry, weedy plot in the Mekong Delta: till the mud with a hand tractor, broadcast rice seeds, haul the heavy D12 diesel pump cart along narrow bunds without tipping it into the canal, irrigate by stage, fight brown-planthopper outbreaks with hired sprayers or a drone, drain the field, call the combine harvester and sell a golden crop to the trader.
 
 ---
