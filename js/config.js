@@ -29,6 +29,25 @@ const HALF_TILES = 11.5;
 const WORLD_MIN = -HALF_TILES * TILE;       // -17.25
 const WORLD_MAX = (GRID - HALF_TILES) * TILE; // 18.75
 
+/* Performance / thermal budget — keeps the GPU & CPU cool (less heat, lower RAM use) without changing gameplay.
+   - render at most 60 fps (a 120 Hz display no longer renders twice as many frames)
+   - internal render resolution capped (pixel ratio ≤ 1.25; adaptive scale can drop further on slow devices)
+   - no MSAA antialias; 1024² PCF shadow map refreshed at ~10 Hz instead of every frame
+   - rice sway / water waves / expansion-plot instance buffers updated at reduced rates (offscreen plots almost frozen)
+   - nothing is rendered at all behind the opaque intro screen */
+const PERF = {
+  maxFps: 60,
+  pixelRatioCap: 1.25,
+  shadowSize: 1024,
+  shadowInterval: 0.1,
+  waterWaveHz: 30,
+  fieldVisualHz: 30,
+  plotVisualHz: 15,
+  plotOffscreenHz: 2,
+  fieldColorInterval: 0.25,
+  plotLabelInterval: 0.35
+};
+
 /* Extended navigation bounds: the farmer on foot may walk out of the 24×24 grid on its east side and
    tour the cleared expansion farmland (tiles gx 24..56, gz −29..18 → x 18.75–68.25, z −60.75–11.25).
    Tiller & pump stay inside the grid (their walk functions reject out-of-grid tiles). */

@@ -334,10 +334,15 @@ function initTextures() {
    ============================================================ */
 function initRenderer() {
   const canvas = document.getElementById('game-canvas');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // Performance: no MSAA (the capped pixel-ratio scaling keeps edges clean), default GPU choice (integrated GPU
+  // on dual-GPU Macs → much less heat/battery drain), shadow map rendered on demand (~10 Hz) instead of every frame.
+  world.perfScale = 1;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default', stencil: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PERF.pixelRatioCap));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -359,7 +364,7 @@ function initRenderer() {
   sun = new THREE.DirectionalLight(0xffdfae, 2.25);
   sun.position.set(18, 26, 12);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.mapSize.set(PERF.shadowSize, PERF.shadowSize);
   const sc = sun.shadow.camera;
   sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26; sc.near = 1; sc.far = 95;
   sun.shadow.bias = -0.00035;
@@ -396,9 +401,15 @@ function updatePxPerUnit() {
   const v = dh / (2 * viewHalfH / camera.zoom);
   if (FX) FX.setPxPerUnit(v);
 }
+function _applyPerfPixelRatio() {
+  if (!renderer) return;
+  const cap = PERF.pixelRatioCap * (world.perfScale || 1);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  updatePxPerUnit();
+}
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  _applyPerfPixelRatio();
   renderer.setSize(w, h, false);
   applyCameraFrustum();
   updatePxPerUnit();
@@ -1186,6 +1197,16 @@ function updateFieldVisuals(tSec, forceStatic = false) {
   const rice = F.rice, panicles = F.panicles;
   const offsets = F.clusterOffsets, thresholds = F.clusterThresholds;
   const rainWind = weatherSwayMul();
+  // Perf: colours change slowly — refresh instance colors only every ~250 ms instead of every frame
+  const doColors = forceStatic || F.lastColors === undefined || (now - F.lastColors >= PERF.fieldColorInterval * 1000);
+  if (doColors) F.lastColors = now;
+  // Perf: only touch the panicle buffers when some tile has panicles (or when they just disappeared)
+  let anyPanicle = false;
+  for (let i = 0; i < field.tiles.length; i++) {
+    const t = field.tiles[i];
+    if (!t.lost && t.seeded > 0.035 && t.growth > 68) { anyPanicle = true; break; }
+  }
+  const writePanicles = anyPanicle || F.hadPanicles;
   let idx = 0;
   for (let i = 0; i < field.tiles.length; i++) {
     const t = field.tiles[i];
@@ -1209,7 +1230,11 @@ function updateFieldVisuals(tSec, forceStatic = false) {
         dummy.scale.set(0.001, 0.001, 0.001);
         dummy.updateMatrix();
         rice.setMatrixAt(idx, dummy.matrix);
-        panicles.setMatrixAt(idx, dummy.matrix);
+        if (doColors) rice.setColorAt(idx, _tmpCol);
+        if (writePanicles) {
+          panicles.setMatrixAt(idx, dummy.matrix);
+          if (doColors) panicles.setColorAt(idx, _tmpCol3);
+        }
       } else {
         const phase = t.seedPhase + k * 1.71;
         const sway = Math.sin(tSec * 1.55 + phase) * swayAmp;
@@ -1219,8 +1244,10 @@ function updateFieldVisuals(tSec, forceStatic = false) {
         dummy.scale.set(wK, h, wK);
         dummy.updateMatrix();
         rice.setMatrixAt(idx, dummy.matrix);
-        _tmpCol2.copy(_tmpCol).multiplyScalar(0.93 + 0.1 * (((t.noise + k * 0.13) % 1)));
-        rice.setColorAt(idx, _tmpCol2);
+        if (doColors) {
+          _tmpCol2.copy(_tmpCol).multiplyScalar(0.93 + 0.1 * (((t.noise + k * 0.13) % 1)));
+          rice.setColorAt(idx, _tmpCol2);
+        }
 
         if (pVis > 0.01) {
           dummy.position.set(t.x + ox, 0.032 + h * 0.9, t.z + oz);
@@ -1229,22 +1256,28 @@ function updateFieldVisuals(tSec, forceStatic = false) {
           dummy.scale.set(ps, ps, ps);
           dummy.updateMatrix();
           panicles.setMatrixAt(idx, dummy.matrix);
-          const pg = clamp01((growth - 68) / 32);
-          _tmpCol3.copy(_pGreenGold).lerp(_pGold, pg);
-          if (t.pestLevel > 0.25) _tmpCol3.lerp(_pSick, clamp01((t.pestLevel - 0.2) * 1.5) * 0.9);
-          panicles.setColorAt(idx, _tmpCol3);
-        } else {
+          if (doColors) {
+            const pg = clamp01((growth - 68) / 32);
+            _tmpCol3.copy(_pGreenGold).lerp(_pGold, pg);
+            if (t.pestLevel > 0.25) _tmpCol3.lerp(_pSick, clamp01((t.pestLevel - 0.2) * 1.5) * 0.9);
+            panicles.setColorAt(idx, _tmpCol3);
+          }
+        } else if (writePanicles) {
           dummy.position.set(t.x, -0.25, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.001, 0.001, 0.001);
           dummy.updateMatrix(); panicles.setMatrixAt(idx, dummy.matrix);
+          if (doColors) panicles.setColorAt(idx, _tmpCol3);
         }
       }
       idx++;
     }
   }
   rice.instanceMatrix.needsUpdate = true;
-  rice.instanceColor.needsUpdate = true;
-  panicles.instanceMatrix.needsUpdate = true;
-  if (panicles.instanceColor) panicles.instanceColor.needsUpdate = true;
+  if (doColors && rice.instanceColor) rice.instanceColor.needsUpdate = true;
+  if (writePanicles) {
+    panicles.instanceMatrix.needsUpdate = true;
+    if (doColors && panicles.instanceColor) panicles.instanceColor.needsUpdate = true;
+  }
+  F.hadPanicles = anyPanicle;
 }
 
 /* ============================================================
@@ -1253,20 +1286,27 @@ function updateFieldVisuals(tSec, forceStatic = false) {
 function updateWaterAmbient(tSec, realDt, avgWater) {
   const W = world.water;
   if (!W || !W.westGeo) return;
-  // West canal: waves travel mostly along z
-  let pos = W.westGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, Math.sin(z * 0.75 + tSec * 1.5) * 0.04 + Math.sin(x * 1.1 + tSec * 1.1 + z * 0.35) * 0.025 + Math.sin((x + z) * 0.55 + tSec * 2.2) * 0.014);
+  // Perf: vertex wave displacement (≈3,900 vertices × 3 sine calls) runs at 30 Hz instead of every frame;
+  // the cheap UV-scrolling normal maps still animate every frame.
+  W._waveAcc = (W._waveAcc === undefined ? 99 : W._waveAcc) + realDt;
+  const doWaves = W._waveAcc >= 1 / PERF.waterWaveHz;
+  if (doWaves) {
+    W._waveAcc = 0;
+    // West canal: waves travel mostly along z
+    let pos = W.westGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, Math.sin(z * 0.75 + tSec * 1.5) * 0.04 + Math.sin(x * 1.1 + tSec * 1.1 + z * 0.35) * 0.025 + Math.sin((x + z) * 0.55 + tSec * 2.2) * 0.014);
+    }
+    pos.needsUpdate = true;
+    // South canal
+    pos = W.southGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, Math.sin(x * 0.7 + tSec * 1.35) * 0.04 + Math.sin(z * 1.0 + tSec * 1.0 + x * 0.4) * 0.025 + Math.sin((x - z) * 0.5 + tSec * 2.0) * 0.014);
+    }
+    pos.needsUpdate = true;
   }
-  pos.needsUpdate = true;
-  // South canal
-  pos = W.southGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, Math.sin(x * 0.7 + tSec * 1.35) * 0.04 + Math.sin(z * 1.0 + tSec * 1.0 + x * 0.4) * 0.025 + Math.sin((x - z) * 0.5 + tSec * 2.0) * 0.014);
-  }
-  pos.needsUpdate = true;
   W.westMat.normalMap.offset.set(tSec * 0.018, tSec * 0.026);
   W.southMat.normalMap.offset.set(tSec * 0.022, -tSec * 0.018);
 
@@ -1279,13 +1319,15 @@ function updateWaterAmbient(tSec, realDt, avgWater) {
       water.position.y = 0.05 + avgWater * 0.33;
       W.paddyMat.opacity = clamp(0.26 + avgWater * 0.62, 0.26, 0.82);
       W.paddyMat.normalMap.offset.set(tSec * 0.02, tSec * 0.015);
-      const amp = 0.007 + 0.012 * Math.min(1, avgWater * 2);
-      const pp = W.paddyGeo.attributes.position;
-      for (let i = 0; i < pp.count; i++) {
-        const x = pp.getX(i), z = pp.getZ(i);
-        pp.setY(i, Math.sin(x * 0.85 + tSec * 2.0) * amp + Math.sin(z * 1.1 + tSec * 1.6 + x * 0.4) * amp * 0.75);
+      if (doWaves) {
+        const amp = 0.007 + 0.012 * Math.min(1, avgWater * 2);
+        const pp = W.paddyGeo.attributes.position;
+        for (let i = 0; i < pp.count; i++) {
+          const x = pp.getX(i), z = pp.getZ(i);
+          pp.setY(i, Math.sin(x * 0.85 + tSec * 2.0) * amp + Math.sin(z * 1.1 + tSec * 1.6 + x * 0.4) * amp * 0.75);
+        }
+        pp.needsUpdate = true;
       }
-      pp.needsUpdate = true;
     }
   }
 }
@@ -1676,6 +1718,15 @@ function buildFloodVisuals() {
   world.floodDebris = { group: debris, items };
   world.stormFlash = 0; world.stormNextFlash = 3.0;
 }
+/* Is a world XZ point inside (or near) the current isometric camera view? Used to throttle offscreen animations. */
+function isXZOnScreen(x, z, extra = 4) {
+  const c = world.cam;
+  if (!c || !camera) return true;
+  const zz = camera.zoom || 1;
+  const dx = x - c.target.x, dz = z - c.target.z;
+  const sx = (dx - dz) * 0.70710678, sy = -(dx + dz) * 0.70710678;
+  return Math.abs(sx) <= (viewHalfW / zz) + extra && Math.abs(sy) <= (viewHalfH / zz) + extra;
+}
 /* wind sway multiplier for rice, palms etc. depending on weather / flood */
 function weatherSwayMul() {
   if (state.flood && state.flood.active) return 2.3;
@@ -1862,7 +1913,7 @@ const _skyNight = new THREE.Color(0x25395c), _skyDay = new THREE.Color(0xf2d29c)
 const _skyOvercast = new THREE.Color(0xb8b4a8), _skyRain = new THREE.Color(0x8f99a3);
 const _skyStorm = new THREE.Color(0x5f6b78), _skyDrought = new THREE.Color(0xf3c98c), _skyFlash = new THREE.Color(0xd8e6ff);
 const _sunDay = new THREE.Color(0xffe4b8), _sunDusk = new THREE.Color(0xff9558), _sunNight = new THREE.Color(0x92a9e8);
-const _skyCur = new THREE.Color(), _sunCur = new THREE.Color();
+const _skyCur = new THREE.Color(), _sunCur = new THREE.Color(), _colWhite = new THREE.Color(0xffffff);
 
 function updateLighting() {
   const tod = ((state.time / 45) % 1 + 1) % 1;
@@ -1906,7 +1957,7 @@ function updateLighting() {
   if (shedLamp) shedLamp.intensity = nightAmt * 2.3 + ((wNow === 'rain' || wNow === 'storm' || flooding) ? 0.3 : 0);
   if (traderLamp) traderLamp.intensity = nightAmt * 1.7;
   for (const m of world.nightMats) m.emissiveIntensity = 0.2 + nightAmt * 1.5;
-  if (world.cloudMat) world.cloudMat.color.copy(_skyCur).lerp(new THREE.Color(0xffffff), 0.45 + 0.35 * day);
+  if (world.cloudMat) world.cloudMat.color.copy(_skyCur).lerp(_colWhite, 0.45 + 0.35 * day);
   if (rainSystem) rainSystem.setVisible(wNow === 'rain' || wNow === 'storm' || flooding, wNow === 'storm' || flooding);
 }
 
@@ -2009,26 +2060,39 @@ function updateAmbient(realDt, tSec) {
       }
     }
   }
-  // Expansion plots ("mẫu ruộng mới"): rice clusters grow with each rented plot's progress
+  // Expansion plots ("mẫu ruộng mới"): rice clusters grow with each rented plot's progress.
+  // PERF: each rented plot owns 784 rice + 784 panicle instances. Updating all of them every frame for all 6 plots
+  // was the heaviest JS + GPU-buffer-upload cost in the game. Now: visible plots update at ~15 Hz, offscreen plots
+  // at ~2 Hz, instance colours only when growth changed noticeably, and panicle buffers only when ripe.
   if (world.expansionPlots) {
+    const C = PLOT_CONFIG, T = C.tile;
+    const fill = C.clusterFill != null ? C.clusterFill : 0.75;
+    const offsets = [[-0.33, -0.3], [0.32, -0.34], [-0.3, 0.32], [0.34, 0.33]];
+    const swayMul = weatherSwayMul();
     for (const vp of world.expansionPlots) {
       const p = state.plots[vp.idx];
       if (!p || !p.rented) { vp.group.visible = false; continue; }
       vp.group.visible = true;
-      const C = PLOT_CONFIG, T = C.tile;
       const growth = p.growth;
+      const cpos = plotCenterWorld(p);
+      const onScreen = isXZOnScreen(cpos.x, cpos.z, 7);
+      const hz = onScreen ? PERF.plotVisualHz : PERF.plotOffscreenHz;
+      vp.acc = (vp.acc || 0) + realDt;
+      if (vp.acc < 1 / hz) continue;
+      vp.acc = 0;
       const emerged = growth > 0.6;
       const h = emerged ? riceHeightFor(growth, 0.8, 100) * 0.92 : 0;
       const col = computeRiceColor(growth, 0, 100, vp.col, 0.7);
       const dummy = vp.dummy;
       const panicles = vp.panicles;
-      const swayAmp = (0.05 + 0.02 * Math.min(1, growth / 60)) * weatherSwayMul();
+      const swayAmp = (0.05 + 0.02 * Math.min(1, growth / 60)) * swayMul;
       const panicleVis = growth > 68;
       const pVis = panicleVis ? clamp01((growth - 68) / 24) : 0;
       const pg = clamp01((growth - 68) / 32);
       vp.pcol.copy(_pGreenGold).lerp(_pGold, pg);
-      const fill = C.clusterFill != null ? C.clusterFill : 0.75;
-      const offsets = [[-0.33, -0.3], [0.32, -0.34], [-0.3, 0.32], [0.34, 0.33]];
+      const doColors = vp.colG === undefined || Math.abs(growth - vp.colG) > 0.3;
+      if (doColors) vp.colG = growth;
+      const writePanicles = panicleVis || vp.hadPanicles;
       let idx = 0;
       for (let cz = 0; cz < C.rows; cz++) {
         for (let cxx = 0; cxx < C.cols; cxx++) {
@@ -2042,9 +2106,11 @@ function updateAmbient(realDt, tSec) {
               dummy.position.set(tx + ox, -0.25, tz + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.001, 0.001, 0.001);
               dummy.updateMatrix();
               vp.rice.setMatrixAt(idx, dummy.matrix);
-              vp.rice.setColorAt(idx, col);
-              panicles.setMatrixAt(idx, dummy.matrix);
-              panicles.setColorAt(idx, vp.pcol);
+              if (doColors) vp.rice.setColorAt(idx, col);
+              if (writePanicles) {
+                panicles.setMatrixAt(idx, dummy.matrix);
+                if (doColors) panicles.setColorAt(idx, vp.pcol);
+              }
               idx++;
               continue;
             }
@@ -2056,8 +2122,10 @@ function updateAmbient(realDt, tSec) {
             dummy.scale.set(wK, h, wK);
             dummy.updateMatrix();
             vp.rice.setMatrixAt(idx, dummy.matrix);
-            vp.col2.copy(col).multiplyScalar(0.93 + 0.1 * ((nz * 7.3) % 1));
-            vp.rice.setColorAt(idx, vp.col2);
+            if (doColors) {
+              vp.col2.copy(col).multiplyScalar(0.93 + 0.1 * ((nz * 7.3) % 1));
+              vp.rice.setColorAt(idx, vp.col2);
+            }
             if (pVis > 0.01) {
               dummy.position.set(tx + ox, 0.29 + h * 0.9, tz + oz);
               dummy.rotation.set(sway * 0.5, phase * 0.7, -0.62 + sway * 0.6);
@@ -2065,21 +2133,24 @@ function updateAmbient(realDt, tSec) {
               dummy.scale.set(ps, ps, ps);
               dummy.updateMatrix();
               panicles.setMatrixAt(idx, dummy.matrix);
-              panicles.setColorAt(idx, vp.pcol);
-            } else {
+              if (doColors) panicles.setColorAt(idx, vp.pcol);
+            } else if (writePanicles) {
               dummy.position.set(tx + ox, -0.25, tz + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.001, 0.001, 0.001);
               dummy.updateMatrix();
               panicles.setMatrixAt(idx, dummy.matrix);
-              panicles.setColorAt(idx, vp.pcol);
+              if (doColors) panicles.setColorAt(idx, vp.pcol);
             }
             idx++;
           }
         }
       }
       vp.rice.instanceMatrix.needsUpdate = true;
-      vp.rice.instanceColor.needsUpdate = true;
-      panicles.instanceMatrix.needsUpdate = true;
-      panicles.instanceColor.needsUpdate = true;
+      if (doColors && vp.rice.instanceColor) vp.rice.instanceColor.needsUpdate = true;
+      if (writePanicles) {
+        panicles.instanceMatrix.needsUpdate = true;
+        if (doColors && panicles.instanceColor) panicles.instanceColor.needsUpdate = true;
+      }
+      vp.hadPanicles = panicleVis;
       vp.water.position.y = 0.33 + Math.sin(tSec * 1.3 + vp.idx) * 0.01;
     }
   }

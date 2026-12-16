@@ -7,6 +7,8 @@
 
 let tSec = 0;
 let lastFrame = 0;
+let lastRenderNow = 0, lastShadowT = -1, lastFieldVisT = -1;
+const perfGov = { ema: 16.7, lowT: 0, highT: 0 };
 const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.2);
 const _rayHit = new THREE.Vector3();
@@ -696,9 +698,32 @@ function debugStep(seconds, dt = 1 / 30) {
 function loop(now) {
   requestAnimationFrame(loop);
   if (!lastFrame) lastFrame = now;
-  const dtReal = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+  const rawDtMs = Math.max(0, now - lastFrame);
   lastFrame = now;
+  // Nothing needs to be drawn behind the opaque intro screen → zero GPU/CPU work until the player starts
+  if (!state.started) { lastRenderNow = now; return; }
+  // Frame-rate cap (60 fps): on 120 Hz ProMotion displays this halves GPU/CPU work → much less heat & battery drain
+  if (now - lastRenderNow < (1000 / PERF.maxFps) - 0.6) return;
+  lastRenderNow = now;
+  const dtReal = Math.min(0.05, rawDtMs / 1000);
   tSec += dtReal;
+
+  // Adaptive quality: if the frame time stays high, lower the internal render resolution (never below 0.7× cap);
+  // when frames are fast again, scale back up. Keeps weaker GPUs cool and responsive.
+  if (rawDtMs > 0 && rawDtMs < 220) {
+    perfGov.ema += (rawDtMs - perfGov.ema) * 0.07;
+    if (perfGov.ema > 1000 / 40) { perfGov.lowT += dtReal; perfGov.highT = 0; }
+    else if (perfGov.ema < 1000 / 52) { perfGov.highT += dtReal; perfGov.lowT = 0; }
+    if (perfGov.lowT > 2.5 && (world.perfScale || 1) > 0.72) {
+      perfGov.lowT = 0;
+      world.perfScale = Math.max(0.7, (world.perfScale || 1) - 0.15);
+      _applyPerfPixelRatio();
+    } else if (perfGov.highT > 10 && (world.perfScale || 1) < 1) {
+      perfGov.highT = 0;
+      world.perfScale = Math.min(1, (world.perfScale || 1) + 0.1);
+      _applyPerfPixelRatio();
+    }
+  }
 
   let simActive = state.started && !state.modalOpen;
   // Auto Play drives the real controls before the simulation step
@@ -713,7 +738,11 @@ function loop(now) {
   // Visuals (always animated; simulation uses sim dt)
   updateLighting();
   updateAmbient(dtReal, tSec);
-  updateFieldVisuals(tSec, false);
+  // Perf: 784-cluster field rice sway/color update runs at 30 Hz (visually identical, half the work)
+  if (lastFieldVisT < 0 || tSec - lastFieldVisT >= 1 / PERF.fieldVisualHz) {
+    updateFieldVisuals(tSec, false);
+    lastFieldVisT = tSec;
+  }
   updateHighlights(dtReal);
   FX.update(simActive ? dtReal * Math.min(1.8, Math.max(1, state.speed * 0.7)) : dtReal);
 
@@ -732,6 +761,11 @@ function loop(now) {
   updateHUD(dtReal, false);
   updateLabels(dtReal);
   updateGhRibbon(dtReal);
+  // Perf: directional shadow map is rendered on demand at ~10 Hz instead of re-rendering all casters every frame
+  if (lastShadowT < 0 || tSec - lastShadowT >= PERF.shadowInterval) {
+    renderer.shadowMap.needsUpdate = true;
+    lastShadowT = tSec;
+  }
   renderer.render(scene, camera);
 }
 

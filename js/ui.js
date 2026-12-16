@@ -1096,7 +1096,8 @@ function updateLabels(realDt) {
   // --- Expansion plot labels ("mẫu ruộng mới") — growth progress & harvest status
   if (L.plots) {
     _labelAcc.plots = (_labelAcc.plots || 0) + realDt;
-    const doPlots = _labelAcc.plots > 0.15;
+    // Perf: redraw rented-plot canvas labels ~3×/s (was ~7×/s) and skip redraws while the plot is offscreen
+    const doPlots = _labelAcc.plots > PERF.plotLabelInterval;
     if (doPlots) _labelAcc.plots = 0;
     for (let i = 0; i < L.plots.length; i++) {
       const lp = L.plots[i], p = state.plots[i];
@@ -1106,6 +1107,7 @@ function updateLabels(realDt) {
         if (doPlots) {
           const c = plotCenterWorld(p);
           lp.setPos(c.x, 3.45, c.z);
+          if (!isXZOnScreen(c.x, c.z, 9)) continue;
           const ripe = p.growth >= 100;
           const stg = stageInfo(p.growth);
           const overdue = plotIsOverdue(p);

@@ -20,6 +20,14 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+### ⚡ Hiệu năng & nhiệt độ máy (PERF trong `js/config.js`)
+Game được tối ưu để **không nóng máy / tốn ít RAM** hơn:
+- **Giới hạn 60 FPS** (`PERF.maxFps = 60`): trên màn hình 120 Hz (ProMotion) không còn render 120 khung/giây.
+- **Không render gì sau màn hình intro** (màn intro che kín canvas) — chỉ bắt đầu vẽ khi bấm Bắt đầu/Tiếp tục.
+- **Giảm tải GPU:** tắt MSAA (`antialias:false`), tỉ lệ render tối đa **1.25×** thay vì 1.5× (giảm ~31% pixel + bộ nhớ framebuffer), `powerPreference:'default'` (dùng GPU tích hợp trên Mac 2 GPU → đỡ nóng/pin), **shadow map 1024² PCF cập nhật ~10 Hz** (`shadowMap.autoUpdate=false`, `needsUpdate` mỗi 0.1 s) thay vì 1536² PCFSoft mỗi khung hình.
+- **Tự điều chỉnh chất lượng:** nếu frame time trung bình > 25 ms trong 2,5 s, tự hạ `world.perfScale` (tối thiểu 0.7×) rồi tăng lại khi máy nhanh.
+- **Giảm CPU mỗi khung hình:** lúa ruộng chính cập nhật 30 Hz + màu instance mỗi 0.25 s (bỏ cập nhật bông lúa khi chưa trổ bông); 6 mẫu ruộng mở rộng (784 lúa + 784 bông/mẫu) chỉ cập nhật ~15 Hz khi trong khung hình, ~2 Hz khi ngoài màn hình, màu chỉ đổi khi sinh trưởng đổi >0.3%; sóng nước 30 Hz; nhãn mẫu ruộng vẽ 0.35 s/lần và bỏ qua khi ngoài màn hình; bỏ cấp phát `new THREE.Color` mỗi khung hình.
+
 Click **“Bắt đầu canh tác”** on the intro screen (this also unlocks Web Audio). Headphones recommended.
 
 ---
