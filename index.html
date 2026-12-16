@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Lúa Miền Tây — Mekong Rice Tycoon</title>
+  <meta name="description" content="Lúa Miền Tây — game mô phỏng trồng lúa 3D isometric đậm chất đồng bằng sông Cửu Long.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BE%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Đồng lúa Miền Tây 3D"></canvas>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud">
+    <div class="left-stack">
+      <header class="topbar hud-card">
+        <div class="brand">
+          <div class="brand-logo">🌾</div>
+          <div class="brand-text">
+            <div class="brand-title">LÚA MIỀN TÂY</div>
+            <div class="brand-sub">MEKONG RICE TYCOON</div>
+          </div>
+        </div>
+        <div class="chips">
+          <div class="chip money-chip" id="chip-money" title="Tiền mặt">
+            <span class="ico">💰</span><span id="money-value">2.000.000 ₫</span>
+          </div>
+          <div class="chip diesel-chip" title="Dầu diesel trong kho">
+            <span class="ico">⛽</span><span id="diesel-value">100L</span>
+          </div>
+          <div class="chip" title="Ngày và giờ trong game">
+            <span class="ico" id="time-ico">☀️</span><span id="time-value">Ngày 1 · 07:55</span>
+          </div>
+          <div class="chip" title="Thời tiết hiện tại">
+            <span class="ico" id="weather-ico">🌤️</span><span id="weather-value">Nắng đẹp</span>
+          </div>
+        </div>
+        <div class="speed-group" role="group" aria-label="Tốc độ game">
+          <button class="spd active" data-speed="1" title="Tốc độ 1x">1x</button>
+          <button class="spd" data-speed="2" title="Tốc độ 2x">2x</button>
+          <button class="spd" data-speed="4" title="Tốc độ 4x">4x</button>
+        </div>
+        <div class="top-btns">
+          <button class="auto-btn" id="btn-auto" title="Bật / tắt Auto Play (P)" aria-pressed="false"><span class="auto-ico">🤖</span><span class="auto-dot"></span><span class="auto-text">Auto Play</span></button>
+          <button class="icon-btn" id="btn-panels" title="Hiện / ẩn bảng thông tin">📊</button>
+          <button class="icon-btn" id="btn-save" title="Lưu game ngay (tự động lưu mỗi 8 giây)">💾</button>
+          <button class="icon-btn" id="btn-mute" title="Bật / tắt âm thanh (M)">🔊</button>
+          <button class="icon-btn" id="btn-help" title="Hướng dẫn (F1)">❓</button>
+        </div>
+      </header>
+
+      <section class="field-panel hud-card" id="field-panel">
+        <div class="panel-head">
+          <div class="panel-title">📊 RUỘNG LÚA 14×14</div>
+          <div class="head-badges">
+            <span class="badge badge-variety" id="field-variety">OM18</span>
+            <span class="badge badge-stage" id="field-stage">Đất gieo</span>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Cày tơi</span><span class="stat-val" id="val-till">0%</span></div>
+          <div class="bar"><div class="bar-fill till" id="bar-till"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Mật độ sạ</span><span class="stat-val" id="val-seed">0% · Chưa sạ</span></div>
+          <div class="bar"><div class="bar-fill seed" id="bar-seed"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Nước ruộng</span><span class="stat-val" id="val-water">0.00 · Khô</span></div>
+          <div class="bar"><div class="bar-fill water" id="bar-water"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Sinh trưởng</span><span class="stat-val" id="val-growth">0% · Mới sạ</span></div>
+          <div class="bar"><div class="bar-fill growth" id="bar-growth"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Sâu bệnh</span><span class="stat-val" id="val-pest">0% · 0 ô</span></div>
+          <div class="bar"><div class="bar-fill pest" id="bar-pest"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-top"><span>Sức khỏe lúa</span><span class="stat-val" id="val-health">100%</span></div>
+          <div class="bar"><div class="bar-fill health" id="bar-health"></div></div>
+        </div>
+        <div class="field-actions">
+          <button class="mini-btn" id="btn-drain" title="Mở / đóng cống xả nước (R)">🌊 Xả nước ruộng</button>
+          <button class="mini-btn" id="btn-combine" title="Gọi máy gặt đập liên hợp (C)">🚜 Gọi máy gặt</button>
+        </div>
+        <div class="field-actions field-actions-up">
+          <button class="mini-btn up-btn" id="btn-tiller2" title="Nâng cấp máy xới thứ 2 — cày song song khi có hơn 10.000.000 ₫">🔒 2 máy xới song song · cần hơn 10.000.000 ₫</button>
+          <button class="mini-btn up-btn plot-btn" id="btn-plot" title="Thuê mở rộng mẫu ruộng mới (14×14 ô như ruộng chính) + thuê công canh tác riêng — khi có hơn 20.000.000 ₫, mỗi mốc +10.000.000 ₫ thêm 1 mẫu">🏞️ Mở rộng ruộng mới · cần hơn 20.000.000 ₫</button>
+        </div>
+        <div class="tile-inspector hidden" id="tile-inspector">
+          <div class="tile-insp-title">🔍 <span id="tile-insp-title">Ô (0, 0)</span></div>
+          <div class="tile-insp-body" id="tile-inspector-body"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tutorial checklist -->
+    <aside class="tutorial-panel hud-card" id="tutorial-panel">
+      <div class="panel-head">
+        <div class="panel-title">🎯 NHIỆM VỤ VỤ MÙA</div>
+        <div class="tut-count" id="tut-count">0/5</div>
+      </div>
+      <ul class="tut-list">
+        <li class="tut-item" data-step="1">
+          <span class="tut-check"></span>
+          <div class="tut-text"><span class="tut-label">Lên máy xới cày tơi đất (&gt;80%)</span><span class="tut-detail" id="tut-detail-1"></span></div>
+        </li>
+        <li class="tut-item" data-step="2">
+          <span class="tut-check"></span>
+          <div class="tut-text"><span class="tut-label">Vác giống đi sạ đều mặt ruộng</span><span class="tut-detail" id="tut-detail-2"></span></div>
+        </li>
+        <li class="tut-item" data-step="3">
+          <span class="tut-check"></span>
+          <div class="tut-text"><span class="tut-label">Kéo máy dầu ra kênh bơm nước giữ ẩm</span><span class="tut-detail" id="tut-detail-3"></span></div>
+        </li>
+        <li class="tut-item" data-step="4">
+          <span class="tut-check"></span>
+          <div class="tut-text"><span class="tut-label">Thuê công xịt thuốc khi có sâu bệnh</span><span class="tut-detail" id="tut-detail-4"></span></div>
+        </li>
+        <li class="tut-item" data-step="5">
+          <span class="tut-check"></span>
+          <div class="tut-text"><span class="tut-label">Xả cạn nước &amp; gọi máy cắt bán lúa</span><span class="tut-detail" id="tut-detail-5"></span></div>
+        </li>
+      </ul>
+      <div class="tut-complete hidden" id="tut-complete">🎉 Vụ mùa đầu tiên thành công! Drone đã mở khóa.</div>
+      <div class="tut-note">💡 Hoàn tất vụ thu hoạch đầu tiên để mở khóa <b>Máy bay T70P</b> (xạ lúa, rải phân, xịt thuốc).</div>
+      <div class="home-note">🏠 Nhà của bạn: <b id="home-tier-name">Nhà lá</b> <span id="home-tier-next">· thu hoạch để nâng cấp</span></div>
+      <div class="home-note rice-note">📦 Lúa đã đóng bao: <b id="stored-bags">0 bao</b> <span id="rice-boat-note">· chưa có lúa</span></div>
+    </aside>
+
+    <!-- Context + controls -->
+    <div class="hint-bar">
+      <div class="seed-strip hidden" id="seed-strip">
+        <span class="seed-ico">🌱</span>
+        <div class="seed-info">
+          <div class="seed-line"><b id="seed-variety-name">OM18</b> · Còn <b id="seed-stock-left">400</b> đơn vị</div>
+          <div class="seed-line small">Mật độ tại chỗ: <b id="seed-density">Chưa sạ</b> <span id="seed-density-hint"></span></div>
+        </div>
+      </div>
+      <div class="context-card hud-card" id="context-card">
+        <div class="context-list" id="context-list"></div>
+      </div>
+      <div class="controls-line" id="controls-line"></div>
+    </div>
+
+    <!-- Quick actions -->
+    <div class="action-bar" id="action-bar">
+      <button class="act-btn" id="act-hopper" data-action="hopper" title="Vác bao giống và sạ lúa (Phím 1)"><span class="emoji">🌱</span><span>Vác giống</span><kbd>1</kbd></button>
+      <button class="act-btn hidden" id="act-drone" data-action="drone" title="Máy bay T70P: xạ lúa, rải phân, xịt thuốc (T)"><span class="emoji">🚁</span><span>T70P</span><kbd>T</kbd></button>
+      <button class="act-btn" id="act-hire" data-action="hire" title="Thuê công xịt thuốc (H)"><span class="emoji">👷</span><span>Thuê công</span><kbd>H</kbd></button>
+      <button class="act-btn" id="act-shop" data-action="shop" title="Mua giống &amp; dầu (G)"><span class="emoji">🛒</span><span>Vật tư</span><kbd>G</kbd></button>
+      <button class="act-btn" id="act-sell" data-action="sell" title="Gặp thương lái bán lúa (B)"><span class="emoji">🌾</span><span>Bán lúa</span><kbd>B</kbd></button>
+      <button class="act-btn primary" id="act-combine" data-action="combine" title="Gọi máy gặt đập liên hợp (C)"><span class="emoji">🚜</span><span>Máy gặt</span><kbd>C</kbd></button>
+    </div>
+
+    <!-- Camera controls: zoom bar + quick-jump option to the expansion plots right below it -->
+    <div class="cam-stack" id="cam-stack">
+      <div class="zoom-ctl hud-card" id="zoom-ctl" aria-label="Điều khiển camera">
+        <button class="zoom-btn" id="btn-zoom-in" title="Phóng to (+)">＋</button>
+        <span class="zoom-level" id="zoom-level">1.0×</span>
+        <button class="zoom-btn" id="btn-zoom-out" title="Thu nhỏ (−)">－</button>
+        <button class="zoom-btn on" id="btn-zoom-follow" title="Bám theo nhân vật / thiết bị đang điều khiển" aria-pressed="true">🎯</button>
+        <button class="zoom-btn" id="btn-zoom-reset" title="Về góc nhìn mặc định (0)">⟲</button>
+      </div>
+      <div class="plot-cam hud-card" id="plot-cam" aria-label="Di chuyển camera tới các mẫu ruộng mở rộng">
+        <button class="plot-cam-btn" id="btn-plot-cam" aria-haspopup="true" aria-expanded="false" title="Chọn mẫu ruộng mở rộng để camera di chuyển tới">
+          <span class="pc-ico">🏞️</span><span class="pc-txt" id="plot-cam-label">Ruộng mở rộng</span><span class="pc-caret">▾</span>
+        </button>
+        <div class="plot-cam-menu hidden" id="plot-cam-menu" role="menu"></div>
+      </div>
+    </div>
+
+    <div class="toast-stack" id="toast-stack"></div>
+    <div class="disaster-summary hidden" id="disaster-summary" role="status"></div>
+    <div class="cursor-hint" id="cursor-hint"></div>
+  </div>
+
+  <!-- ===================== MODAL ===================== -->
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+
+  <!-- ===================== INTRO ===================== -->
+  <div id="intro-screen" class="intro-screen">
+    <div class="intro-glow"></div>
+    <div class="intro-card">
+      <div class="intro-kicker">🌾 ĐỒNG BẰNG SÔNG CỬU LONG · 3D ISOMETRIC FARM SIM</div>
+      <h1 class="intro-title">LÚA MIỀN TÂY</h1>
+      <div class="intro-subtitle">Mekong Rice Tycoon</div>
+      <p class="intro-desc">Từ mảnh ruộng khô cằn, hãy tự tay cày xới, gieo mạ, kéo máy dầu D12 ra kênh bơm nước, thuê công phun rầy nâu và gặt một vụ lúa vàng rực giữa nắng chiều miền Tây.</p>
+      <div class="intro-pillars">
+        <div class="pillar"><span class="pillar-ico">🚜</span><b>Máy xới tay</b><span>Cày tơi đất, biến ruộng khô thành bùn phẳng</span></div>
+        <div class="pillar"><span class="pillar-ico">💧</span><b>Máy dầu D12</b><span>Kéo xe qua bờ ruộng, giữ thăng bằng &amp; bơm nước</span></div>
+        <div class="pillar"><span class="pillar-ico">🌾</span><b>Thu hoạch &amp; bán</b><span>Thuê công, gọi máy gặt, bán cho thương lái</span></div>
+      </div>
+      <div class="intro-controls">
+        <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Di chuyển / lái xe</span></div>
+        <div class="ctrl"><kbd>E</kbd><kbd>Space</kbd><span>Tương tác · giữ Space để sạ lúa</span></div>
+        <div class="ctrl"><kbd>1</kbd><span>Vác / cất bao giống</span></div>
+        <div class="ctrl"><kbd>R</kbd><span>Xả nước ruộng</span></div>
+        <div class="ctrl"><kbd>H</kbd><span>Thuê công xịt thuốc</span></div>
+        <div class="ctrl"><kbd>G</kbd><span>Cửa hàng giống &amp; dầu</span></div>
+      </div>
+      <div class="intro-foot">
+        <button id="btn-start" class="btn-start" disabled><span class="btn-start-ico">▶</span><span id="btn-start-text">Đang chuẩn bị đồng ruộng...</span></button>
+        <button id="btn-continue" class="btn-continue hidden" title="Tải bản lưu gần nhất và tiếp tục canh tác">📂 Tiếp tục canh tác</button>
+        <button id="btn-import" class="btn-continue btn-import" title="Mở file lưu .json đã xuất để chơi tiếp (dùng khi trình duyệt xoá localStorage hoặc chơi trên máy khác)">⬆️ Mở file lưu (.json)</button>
+        <input id="save-file-input" type="file" accept=".json,application/json" hidden>
+        <div class="intro-tip">💾 Game <b>tự động lưu mỗi 8 giây</b> (và khi đóng tab) — bấm nút 💾 trên thanh trên để lưu ngay. Bấm <b>“Bắt đầu canh tác”</b> sẽ chơi vụ mới và xoá bản lưu cũ.<br>🎧 Bật âm thanh để nghe tiếng máy dầu "phành phạch" và tiếng nước bơm vào ruộng. Phím riêng: <b>E</b> tương tác · <b>F</b> can dầu · <b>G</b> vật tư · <b>H</b> thuê công · <b>B</b> bán lúa · <b>P</b> Auto Play.</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/gameplay.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/autoplay.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
