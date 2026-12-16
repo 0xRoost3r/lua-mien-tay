@@ -642,10 +642,15 @@ function buildTerrain() {
     return m;
   }
   const RE = 110;
-  farRect(-RE, -RE, rx0, rz0);          // NW land (west of the river, north of the south river)
-  farRect(rx1, -RE, RE, rz0);           // NE land
-  farRect(-RE, rz1, rx0, RE);           // SW land (west of the river's southward reach)
-  farRect(rx1, rz1, RE, RE);            // SE land
+  // NOTE: these far-land planes also span the 24×24 grid footprint, so they must sit BELOW the paddy soil tiles
+  // (soil top = 0.03, furrows ≈ 0.065, paddy water plane ≥ 0.05). At the old y = 0.12 they covered the whole main
+  // paddy, hiding the dry/wet soil and tilled furrows under a flat green sheet. A slightly negative y keeps them
+  // under the paddy blocks/soil while still hidden by the taller grass/farm/bund terrain blocks (top ≥ 0.15).
+  const FAR_Y = -0.012;   // just under the paddy terrain blocks (top = 0.0) so the soil-tile gaps show earthy paddy bed, not grass
+  farRect(-RE, -RE, rx0, rz0, FAR_Y);   // NW land (west of the river, north of the south river)
+  farRect(rx1, -RE, RE, rz0, FAR_Y);    // NE land
+  farRect(-RE, rz1, rx0, RE, FAR_Y);    // SW land (west of the river's southward reach)
+  farRect(rx1, rz1, RE, RE, FAR_Y);     // SE land
   // Distant patchwork of rice fields for depth & a couple of far tree lines (kept away from the river channels)
   farRect(24, -96, 86, -67, 0.128, M('#9ca94f', { roughness: 1, flat: false }));
   farRect(40, 24, 92, 52, 0.126, M('#7f9f50', { roughness: 1, flat: false }));
