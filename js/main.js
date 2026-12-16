@@ -625,7 +625,7 @@ function initGame() {
       updateHarvestCart, HARVEST_CART,
       SPROUT_DAYS, SPROUT_TIME, GRASS_DAYS, GRASS_TIME, TILL_MIN_WATER, TILL_SOAK_MIN, TILL_SOAK_STOP, SALE_PORTERS,
       /* save / load / autosave */
-      buildSaveData, applySaveData, saveGame, continueGame, readSave, hasSave, deleteSave, refreshContinueButton, exportSaveFile, importSaveData,
+      buildSaveData, applySaveData, saveGame, continueGame, readSave, hasSave, deleteSave, refreshContinueButton, exportSaveFile, importSaveData, triggerImportSaveJson,
       /* land expansion plots */
       rentNextPlot, canRentNextPlot, nextPlotThreshold, plotsRentedCount, nextPlotSpot, harvestExpansionPlot,
       updateExpansionPlots, plotCenterWorld, plotTotalCost, PLOT_CONFIG, PLOT_SPOTS,

@@ -654,10 +654,11 @@ function openHelpModal() {
     </div>
   </div>
   <div class="modal-note" style="margin-top:12px">🤖 <b>Auto Play (phím P):</b> bật chế độ tự động canh tác — máy tự cày, sạ, kéo máy dầu bơm nước, thuê công/drone, bịt hang chuột, xả nước, gặt và bán lúa, lặp lại vụ mới liên tục. Bạn có thể bật/tắt bất cứ lúc nào.</div>
-  <div class="modal-note">💾 <b>Lưu game:</b> tiến trình được <b>tự động lưu mỗi 8 giây</b> (và khi đóng tab) vào trình duyệt; bấm nút 💾 trên thanh trên để lưu ngay. Lần sau mở game, bấm <b>“📂 Tiếp tục canh tác”</b> ở màn hình đầu để chơi tiếp. Khi đang gặt/máy gặt chạy dở thì tiến trình vẫn được lưu an toàn (lúa đã cắt vẫn còn trong kho).</div>
+  <div class="modal-note">💾 <b>Lưu / Load game:</b> tiến trình được <b>tự động lưu mỗi 8 giây</b> (và khi đóng tab) vào trình duyệt; bấm nút 💾 trên thanh trên để lưu ngay. Bấm <b>⬇️ Xuất file lưu</b> để tải file <b>.json</b>; bấm <b>📂 Mở file lưu (.json)</b> (hoặc nút 📂 cạnh 💾 trên thanh trên, hay nút ở màn hình đầu) để <b>nạp lại file .json</b> ngay lập tức — dùng khi localStorage bị xoá, chơi trên máy khác hoặc muốn quay lại bản lưu cũ. Khi đang gặt/máy gặt chạy dở thì tiến trình vẫn được lưu an toàn (lúa đã cắt vẫn còn trong kho).</div>
   <div class="modal-foot">
     <button class="btn outline" data-act="save-game">💾 Lưu game ngay</button>
     <button class="btn outline" data-act="export-save">⬇️ Xuất file lưu</button>
+    <button class="btn outline" data-act="import-save">📂 Mở file lưu (.json)</button>
     <button class="btn outline" data-act="restart">🗑️ Xoá bản lưu &amp; chơi lại</button>
     <button class="btn primary" data-act="close">Tiếp tục canh tác</button>
   </div>`;
@@ -684,6 +685,7 @@ function bindModalEvents() {
       case 'restart': if (typeof deleteSave === 'function') deleteSave(); closeModal(); setTimeout(() => location.reload(), 120); break;
       case 'save-game': closeModal(); if (typeof saveGame === 'function') saveGame(false); break;
       case 'export-save': closeModal(); if (typeof exportSaveFile === 'function') exportSaveFile(); break;
+      case 'import-save': closeModal(); if (typeof triggerImportSaveJson === 'function') triggerImportSaveJson(); break;
       case 'continue-game': closeModal(); if (typeof continueGame === 'function') continueGame(); break;
       case 'open-drone': openDroneModal(); break;
       case 'open-shop': openShopModal(); break;

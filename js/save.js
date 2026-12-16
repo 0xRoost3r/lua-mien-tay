@@ -174,7 +174,7 @@ function applySaveData(data) {
     'harvestsSold', 'soldDry', 'lastSaleDry', 'droneUnlocked', 'droneSowRuns', 'fertRuns', 'tutorialDone', 'pumpedSeconds',
     'harvestCalledOnce', 'ripeNotified', 'dryReadyNotified', 'seasonUpgradePending', 'tiller2Owned', 'storedBags',
     'riceBoatReadyTime', 'riceBoatModalOpened', 'bagPlan', 'drainTile', 'moraleT', 'harvestedKgTotal', 'combineUsed',
-    'combineCalls', 'leaksPatched'];
+    'combineCalls', 'leaksPatched', 'abnormalTimer', 'lastAbnormal', 'year'];
   for (const k of copyKeys) if (sv[k] !== undefined) S[k] = sv[k];
   S.weatherStats = { pumpCost: (sv.weatherStats && sv.weatherStats.pumpCost) || 0, events: Object.assign({ drought: 0, storm: 0 }, (sv.weatherStats && sv.weatherStats.events) || {}) };
   if (S.abnormalTimer === undefined) S.abnormalTimer = ABNORMAL_WEATHER.firstDelay;
@@ -415,16 +415,29 @@ function importSaveData(raw) {
   return ok;
 }
 
+/* Open the hidden .json file picker from anywhere (intro button, help modal, or the in-game 📂 button).
+   The picked file is read and applied immediately by importSaveData() — even mid-game. */
+function triggerImportSaveJson() {
+  const input = document.getElementById('save-file-input');
+  if (!input) { toast('Không tìm thấy hộp chọn file lưu!', 'warning', 2400); return false; }
+  input.value = '';
+  input.click();
+  return true;
+}
 function initSaveSystem() {
   refreshContinueButton();
   const btnSave = document.getElementById('btn-save');
   if (btnSave) btnSave.addEventListener('click', () => { sound.playClick(); saveGame(false); btnSave.blur(); });
+  const btnLoadJson = document.getElementById('btn-load-json');
+  if (btnLoadJson) btnLoadJson.addEventListener('click', () => { sound.playClick(); triggerImportSaveJson(); btnLoadJson.blur(); });
   const btnCont = document.getElementById('btn-continue');
   if (btnCont) btnCont.addEventListener('click', () => { sound.playClick(); sound.resume(); continueGame(); btnCont.blur(); });
   const btnImport = document.getElementById('btn-import');
   const fileInput = document.getElementById('save-file-input');
-  if (btnImport && fileInput) {
-    btnImport.addEventListener('click', () => { sound.playClick(); fileInput.click(); });
+  if (fileInput) {
+    // any button that opens the JSON picker (intro "Mở file lưu" + in-game 📂 + help modal)
+    const openAny = () => { sound.playClick(); triggerImportSaveJson(); };
+    if (btnImport) btnImport.addEventListener('click', openAny);
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
